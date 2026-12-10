@@ -24,6 +24,8 @@ cargo install --locked --git https://github.com/horizon-rust/horizon --rev f1bb6
 Click **Use this template → Create a new repository**, clone it, and fetch the pinned SDK into `.horizon/sdk/`:
 
 ```sh
+rustup target add wasm32-unknown-unknown
+
 # Fetches and verifies the signed SDK into .horizon/sdk/ (not committed to git)
 cargo horizon-mod check
 
