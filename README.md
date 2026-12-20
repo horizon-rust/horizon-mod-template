@@ -8,7 +8,7 @@ The same Rust source builds as either:
 - a **native `.hmod`** (`kind = "native-mod"`, compiled by the Horizon launcher against the signed SDK), or
 - a **sandboxed WebAssembly `.hmod`** (`kind = "mod"`, built to `mod.wasm` with `cargo horizon-mod build --wasm`, no native-code trust prompt needed).
 
-> **Pinned Horizon build:** Nightly 2026-11-22 · `f1bb66f` (`f1bb66f353cf67f2aa4665293fc75c8d91186fc7`, SDK release `sdk-f1bb66f353cf67f2aa4665293fc75c8d91186fc7`).
+> **Pinned Horizon build:** Horizon main for Minecraft 26.4.1 (to be replaced by the 26.4.1 Nightly commit) · `c2fa48c` (`c2fa48c53ba54f2202b08cdba0fbcaf7ced29711`, SDK release `sdk-c2fa48c53ba54f2202b08cdba0fbcaf7ced29711`).
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ The same Rust source builds as either:
 2. Install `cargo-horizon-mod` from the pinned Horizon commit:
 
 ```sh
-cargo install --locked --git https://github.com/horizon-rust/horizon --rev f1bb66f353cf67f2aa4665293fc75c8d91186fc7 cargo-horizon-mod
+cargo install --locked --git https://github.com/horizon-rust/horizon --rev c2fa48c53ba54f2202b08cdba0fbcaf7ced29711 cargo-horizon-mod
 ```
 
 ## Quick start (native `.hmod`)
@@ -52,7 +52,7 @@ Because this template uses only `horizon-mod-api` (no mixins or game internals),
 2. Add the SDK pin to `Cargo.toml`:
    ```toml
    [package.metadata.horizon]
-   sdk = "f1bb66f353cf67f2aa4665293fc75c8d91186fc7"
+   sdk = "c2fa48c53ba54f2202b08cdba0fbcaf7ced29711"
    ```
 3. Build and check:
    ```sh
