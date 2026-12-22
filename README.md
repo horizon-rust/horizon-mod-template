@@ -8,7 +8,7 @@ The same Rust source builds as either:
 - a **native `.hmod`** (`kind = "native-mod"`, compiled by the Horizon launcher against the signed SDK), or
 - a **sandboxed WebAssembly `.hmod`** (`kind = "mod"`, built to `mod.wasm` with `cargo horizon-mod build --wasm`, no native-code trust prompt needed).
 
-> **Pinned Horizon build:** Nightly 2026-11-22 · `f1bb66f` (`f1bb66f353cf67f2aa4665293fc75c8d91186fc7`, SDK release `sdk-f1bb66f353cf67f2aa4665293fc75c8d91186fc7`).
+> **Pinned Horizon build:** `c666da0`, Minecraft 26.3, 2026-12-19 ([SDK release](https://github.com/horizon-rust/horizon/releases/tag/sdk-c666da0ce8ba97d5542e9d321d40f9df10455e29)).
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ The same Rust source builds as either:
 2. Install `cargo-horizon-mod` from the pinned Horizon commit:
 
 ```sh
-cargo install --locked --git https://github.com/horizon-rust/horizon --rev f1bb66f353cf67f2aa4665293fc75c8d91186fc7 cargo-horizon-mod
+cargo install --locked --git https://github.com/horizon-rust/horizon --rev c666da0ce8ba97d5542e9d321d40f9df10455e29 cargo-horizon-mod
 ```
 
 ## Quick start (native `.hmod`)
@@ -52,10 +52,11 @@ Because this template uses only `horizon-mod-api` (no mixins or game internals),
 2. Add the SDK pin to `Cargo.toml`:
    ```toml
    [package.metadata.horizon]
-   sdk = "f1bb66f353cf67f2aa4665293fc75c8d91186fc7"
+   sdk = "c666da0ce8ba97d5542e9d321d40f9df10455e29"
    ```
-3. Build and check:
+3. Build and check, with the SDK's Rust and its `rust-src`:
    ```sh
+   rustup toolchain install 1.99.1 --profile minimal --component rust-src --target wasm32-unknown-unknown
    cargo horizon-mod build --wasm
    cargo horizon-mod check target/horizon-mod/veinminer.hmod
    ```
@@ -72,6 +73,7 @@ src/
   vein.rs             # Pure vein-group definitions, 26-connected BFS, and unit tests
 assets/               # Optional (create if adding client resources: textures, models, lang)
 data/                 # Optional (create if adding server data: recipes, loot tables, tags)
+tools/update_pin.py   # Moves the pins to a newer Horizon build
 .horizon/sdk/         # Fetched & verified signed SDK (gitignored, never packed)
 ```
 
@@ -85,14 +87,13 @@ data/                 # Optional (create if adding server data: recipes, loot ta
 ## Updating to a newer Horizon Nightly
 
 ```sh
-cargo horizon-mod update
+python3 tools/update_pin.py            # the current Nightly's build
+python3 tools/update_pin.py <commit>   # or a build with an SDK release, by its full commit
 ```
 
-Or pin an explicit build commit:
+This moves `game`, `horizon` and `mixins` in `horizon-mod.toml` together, and the commits this README names. Then install the tool from the new pin (the command in [Prerequisites](#prerequisites)) and run `cargo horizon-mod check`, which fetches the new SDK. To see first what a newer build changes for your mod, run `cargo horizon-mod fits`.
 
-```sh
-cargo horizon-mod update --horizon <40-char-commit-sha>
-```
+In this template's own repository, [`update-sdk.yml`](.github/workflows/update-sdk.yml) does it daily and opens a pull request; in yours it does nothing.
 
 ## Publishing to `horizon-mods`
 
