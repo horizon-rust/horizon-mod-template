@@ -32,19 +32,25 @@ jobs:
           git diff --quiet && { echo "Already on the current Nightly's SDK."; exit 0; }
           sha="$(python3 -c 'import tomllib; print(tomllib.load(open("horizon-mod.toml", "rb"))["native"]["horizon"])')"
           branch="sdk-${sha:0:7}"
+          title="chore: pin Horizon SDK ${sha:0:7}"
           if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
-            echo "$branch already exists."
-            exit 0
+            # Already announced, open or closed? If not, an earlier run stopped after its push: go on from there.
+            prs="$(gh pr list --state all --head "$branch" --json isCrossRepository --jq 'map(select(.isCrossRepository | not)) | length')"
+            issues="$(gh issue list --state all --app github-actions --limit 1000 --json title | jq --arg title "$title" 'map(select(.title == $title)) | length')"
+            if [ "$prs" != 0 ] || [ "$issues" != 0 ]; then
+              echo "$branch already has its pull request or issue."
+              exit 0
+            fi
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git switch -c "$branch"
+            git commit -am "$title"
+            git push origin "$branch"
           fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$branch"
-          git commit -am "chore: pin Horizon SDK ${sha:0:7}"
-          git push origin "$branch"
           # A push made with the workflow's own token starts no other workflow, so CI is started by name; its result
           # shows on the pull request, which has the same commit.
           gh workflow run ci.yml --ref "$branch"
-          title="chore: pin Horizon SDK ${sha:0:7}"
           body="Moves the template to the SDK of Horizon's current Nightly, \`$sha\`, with \`tools/update_pin.py\`. Merge when CI on \`$branch\` is green; when it is red, the new build changed something the template uses."
           # Refused while the repository doesn't let workflows create pull requests: an issue then links the branch.
           gh pr create --base main --head "$branch" --title "$title" --body "$body" ||

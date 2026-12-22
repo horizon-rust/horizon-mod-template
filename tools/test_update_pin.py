@@ -1,7 +1,13 @@
 """python3 -m unittest discover tools"""
+import contextlib
+import io
+import json
 import pathlib
+import shutil
+import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 import update_pin
 
@@ -50,9 +56,42 @@ class UpdatePin(unittest.TestCase):
         old = tomllib.loads(manifest)["native"]["horizon"]
         new = update_pin.read_sdk(sdk())
         update_pin.move_manifest(manifest, new)
-        readme = update_pin.move_readme((update_pin.ROOT / "README.md").read_text(), old, new)
+        readme = update_pin.move_readme((update_pin.ROOT / "README.md").read_text(), new)
         self.assertNotIn(old, readme)
+        self.assertIn(f'sdk = "{NEW}"', readme)
         self.assertIn("rustup toolchain install 1.100.1 ", readme)
+
+    def in_copy(self, argument, sdk):
+        """Runs the script's main in a copy of the template, against `sdk`."""
+        served = mock.patch("urllib.request.urlopen", lambda *_, **__: io.BytesIO(json.dumps(sdk).encode()))
+        with mock.patch.object(update_pin, "ROOT", self.copy), served, contextlib.redirect_stdout(io.StringIO()):
+            update_pin.main(argument)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.copy = pathlib.Path(folder.name)
+        for name in ("README.md", "horizon-mod.toml"):
+            shutil.copy(update_pin.ROOT / name, self.copy)
+
+    def test_the_same_update_finishes_a_move_whose_second_write_failed(self):
+        readme = self.copy / "README.md"
+        before = readme.read_text()
+        self.in_copy(NEW, sdk())
+        moved = readme.read_text()
+        readme.write_text(before)
+        self.in_copy(NEW, sdk())
+        self.assertEqual(readme.read_text(), moved)
+
+    def test_check_refuses_a_webassembly_example_of_another_build(self):
+        self.in_copy(NEW, sdk())
+        (self.copy / ".horizon/sdk").mkdir(parents=True)
+        (self.copy / ".horizon/sdk/sdk.json").write_text(json.dumps(sdk()))
+        self.in_copy("--check", sdk())
+        readme = self.copy / "README.md"
+        readme.write_text(readme.read_text().replace(f'sdk = "{NEW}"', f'sdk = "{OLD}"'))
+        with self.assertRaises(update_pin.Refused):
+            self.in_copy("--check", sdk())
 
 
 if __name__ == "__main__":

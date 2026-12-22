@@ -73,16 +73,27 @@ def move_manifest(text, new):
     return moved
 
 
-def move_readme(text, old, new):
-    """README.md with the pinned build it names moved: its line, the commits and the Rust version."""
+def move_readme(text, new):
+    """README.md with every mention of the pinned build moved, whichever build each names now."""
     line = (f"> **Pinned Horizon build:** `{new['horizon'][:7]}`, Minecraft {new['game']}, {new['date']} "
             f"([SDK release](https://github.com/horizon-rust/horizon/releases/tag/sdk-{new['horizon']})).")
-    text, builds = re.subn(r"^> \*\*Pinned Horizon build:\*\*.*$", line, text, flags=re.M)
-    text, rusts = re.subn(r"(rustup toolchain install) \S+", rf"\g<1> {new['rust']}", text)
-    text = text.replace(old, new["horizon"])
-    if builds != 1 or not rusts or f"--rev {new['horizon']} " not in text:
-        raise Refused("README.md: the pinned build line, `--rev` or `rustup toolchain install` isn't where it was")
+    for mention, moved in (
+        (r"^> \*\*Pinned Horizon build:\*\*.*$", line),
+        (r"(?<=--rev )[0-9a-f]{40}(?= cargo-horizon-mod$)", new["horizon"]),
+        (r'(?<=sdk = ")[0-9a-f]{40}(?="$)', new["horizon"]),
+        (r"(?<=rustup toolchain install )[0-9.]+(?= )", new["rust"]),
+    ):
+        text, found = re.subn(mention, moved, text, flags=re.M)
+        if found != 1:
+            raise Refused(f"README.md: {found} places match {mention}, not one")
     return text
+
+
+def replace(path, text):
+    """Writes the whole file or, when that fails, leaves the old one."""
+    new = path.with_name(path.name + ".new")
+    new.write_text(text)
+    new.replace(path)
 
 
 def main(argument):
@@ -96,7 +107,7 @@ def main(argument):
         fix = f"run python3 tools/update_pin.py {sdk['horizon']}"
         if old != {key: sdk[key] for key in PINS}:
             raise Refused(f"horizon-mod.toml pins {old}, its SDK has {sdk}: {fix}")
-        if move_readme(readme_text, old["horizon"], sdk) != readme_text:
+        if move_readme(readme_text, sdk) != readme_text:
             raise Refused(f"README.md names another build than the pinned one: {fix}")
         return
 
@@ -107,10 +118,10 @@ def main(argument):
         new = read_sdk(json.load(response))
     if argument and new["horizon"] != argument:
         raise Refused(f"{release} holds the SDK of {new['horizon']}")
-    # Both results first, so a refusal leaves both files as they were.
-    moved, moved_readme = move_manifest(text, new), move_readme(readme_text, old["horizon"], new)
-    manifest.write_text(moved)
-    readme.write_text(moved_readme)
+    # Both results first, so a refusal leaves both files as they were. After a failed write the same command finishes the move.
+    moved, moved_readme = move_manifest(text, new), move_readme(readme_text, new)
+    replace(manifest, moved)
+    replace(readme, moved_readme)
     print(f"{old['horizon'][:7]} ({old['game']}) -> {new['horizon'][:7]} ({new['game']})")
 
 
