@@ -2,13 +2,23 @@
 
 Official starter template for [Horizon](https://github.com/horizon-rust/horizon) code mods built on `horizon-mod-api` and the exact-build Mod SDK.
 
-The template implements a complete, working **server-side Veinminer**: hold **Sneak** in Survival mode and break a connected ore vein (including stone + deepslate pairs) or tree log to mine up to 64 connected blocks at once. Every block is broken through `PlayerRef::destroy_block`, preserving vanilla tool checks, enchantments, tool wear, loot tables, statistics, exhaustion, and spawn protection. Drops and experience are collected via `Hooks::block_drops`, merged, and spawned at the mined block.
-
-The same Rust source builds as either:
-- a **native `.hmod`** (`kind = "native-mod"`, compiled by the Horizon launcher against the signed SDK), or
-- a **sandboxed WebAssembly `.hmod`** (`kind = "mod"`, built to `mod.wasm` with `cargo horizon-mod build --wasm`, no native-code trust prompt needed).
+[Horizon](https://github.com/horizon-rust/horizon) · [Docs](https://playhorizon.dev/docs/) · [Modding Roadmap](https://playhorizon.dev/docs/modding-roadmap) · [Modding Book](https://github.com/horizon-rust/horizon/tree/main/docs/modding/src) · [Mod Registry](https://playhorizon.dev/mods)
 
 > **Pinned Horizon build:** `a397cae`, Minecraft 26.4.1, 2026-12-28 ([SDK release](https://github.com/horizon-rust/horizon/releases/tag/sdk-a397caeaceaf33013856fcc42e439022effa5edb)).
+
+## What's included
+
+This template implements a complete, working **server-side Veinminer**: hold **Sneak** in Survival mode and break a connected ore vein (including stone + deepslate pairs) or tree log to mine up to 64 connected blocks at once.
+
+- Every block is broken through `PlayerRef::destroy_block`, preserving vanilla tool checks, enchantments, tool wear, loot tables, statistics, exhaustion, and spawn protection.
+- Drops and experience are collected via `Hooks::block_drops`, merged, and spawned at the mined block.
+
+Because it uses only `horizon-mod-api` (no mixins or game internals), the exact same Rust source builds as either package kind:
+
+| Target | Package kind | Built by | Trust model |
+| --- | --- | --- | --- |
+| **Native `.hmod`** | `kind = "native-mod"` | Horizon launcher against the signed exact-build SDK | Runs with user permissions (requires native-code trust) |
+| **WebAssembly `.hmod`** | `kind = "mod"` | `cargo horizon-mod build --wasm` (`mod.wasm`) | Sandboxed (no native-code trust prompt needed) |
 
 ## Prerequisites
 
@@ -26,7 +36,7 @@ Click **Use this template → Create a new repository**, clone it, and fetch the
 ```sh
 rustup target add wasm32-unknown-unknown
 
-# Fetches and verifies the signed SDK into .horizon/sdk/ (not committed to git)
+# Fetch and verify the signed SDK into .horizon/sdk/ (gitignored)
 cargo horizon-mod check
 
 # Run unit tests and lints
@@ -38,15 +48,15 @@ cargo horizon-mod build
 cargo horizon-mod check target/horizon-mod/veinminer.hmod
 ```
 
-To build and play it in a Horizon launcher instance:
+Build and play it in a Horizon launcher instance:
 
 ```sh
 horizon-launcher native-build . --instance "My Instance" --trust-native-code
 ```
 
-## Building the same code as WebAssembly (`.hmod`)
+## Building as WebAssembly (`.hmod`)
 
-Because this template uses only `horizon-mod-api` (no mixins or game internals), the exact same `src/` compiles to a sandboxed `mod.wasm`:
+To build the exact same `src/` into a sandboxed `mod.wasm`:
 
 1. Remove the `[native]` table from `horizon-mod.toml` (a mod carries `[native]` or `[wasm]`, never both).
 2. Add the SDK pin to `Cargo.toml`:
@@ -54,14 +64,13 @@ Because this template uses only `horizon-mod-api` (no mixins or game internals),
    [package.metadata.horizon]
    sdk = "a397caeaceaf33013856fcc42e439022effa5edb"
    ```
-3. Build and check, with the SDK's Rust and its `rust-src`:
+3. Install the SDK's Rust toolchain with `rust-src` and build:
    ```sh
    rustup toolchain install 1.99.1 --profile minimal --component rust-src --target wasm32-unknown-unknown
    cargo horizon-mod build --wasm
    cargo horizon-mod check target/horizon-mod/veinminer.hmod
    ```
-
-Copy `target/horizon-mod/veinminer.hmod` into your instance's `horizon-mods/` folder and enable it in `horizon-mods.txt` (`mod.veinminer:true`).
+4. Copy `target/horizon-mod/veinminer.hmod` into your instance's `horizon-mods/` folder and enable it in `horizon-mods.txt` (`mod.veinminer:true`).
 
 ## Project layout
 
@@ -71,8 +80,8 @@ Cargo.toml            # Depends on horizon-mod-api from .horizon/sdk/
 src/
   lib.rs              # #[mod_api::horizon_mod] Hooks impl (break_block + block_drops)
   vein.rs             # Pure vein-group definitions, 26-connected BFS, and unit tests
-assets/               # Optional (create if adding client resources: textures, models, lang)
-data/                 # Optional (create if adding server data: recipes, loot tables, tags)
+assets/               # Optional: client resources (textures, models, lang)
+data/                 # Optional: server data (recipes, loot tables, tags)
 tools/update_pin.py   # Moves the pins to a newer Horizon build
 .horizon/sdk/         # Fetched & verified signed SDK (gitignored, never packed)
 ```
@@ -81,25 +90,25 @@ tools/update_pin.py   # Moves the pins to a newer Horizon build
 
 1. Update `id`, `name`, `description`, `authors`, and `side` in `horizon-mod.toml` (`id` must match `[a-z0-9_]{1,64}`).
 2. Update `name` and `description` in `Cargo.toml`.
-3. Replace or extend `src/lib.rs` and `src/vein.rs` with your hooks — see the [Horizon Modding Book](https://github.com/horizon-rust/horizon/tree/main/docs/modding/src) for available hooks, `Host` methods, Parts, attachments, and optional `[[inject]]` / `[[native.mixin]]` escape hatches.
+3. Replace or extend `src/lib.rs` and `src/vein.rs` with your hooks — see the [Horizon Docs](https://playhorizon.dev/docs/) and [Horizon Modding Book](https://github.com/horizon-rust/horizon/tree/main/docs/modding/src) for available hooks, `Host` methods, Parts, attachments, and optional `[[inject]]` / `[[native.mixin]]` escape hatches.
 4. Do **not** add a `rust-toolchain.toml`: the pinned Horizon SDK controls the toolchain that builds native and WebAssembly mods.
 
 ## Updating to a newer Horizon Nightly
 
 ```sh
-python3 tools/update_pin.py            # the current Nightly's build
-python3 tools/update_pin.py <commit>   # or a build with an SDK release, by its full commit
+python3 tools/update_pin.py            # Current Nightly build
+python3 tools/update_pin.py <commit>   # Specific build with an SDK release (full 40-char commit)
 ```
 
-This moves `game`, `horizon` and `mixins` in `horizon-mod.toml` together, and the commits this README names. Then install the tool from the new pin (the command in [Prerequisites](#prerequisites)) and run `cargo horizon-mod check`, which fetches the new SDK. To see first what a newer build changes for your mod, run `cargo horizon-mod fits`.
+This updates `game`, `horizon`, and `mixins` in `horizon-mod.toml` together along with the commit references in this README. Afterward, reinstall `cargo-horizon-mod` from the new pin (see [Prerequisites](#prerequisites)) and run `cargo horizon-mod check` to fetch the new SDK. To preview what a newer build changes for your mod first, run `cargo horizon-mod fits`.
 
-In this template's own repository, [`update-sdk.yml`](.github/workflows/update-sdk.yml) does it daily and opens a pull request; in yours it does nothing.
+In this template repository, [`update-sdk.yml`](.github/workflows/update-sdk.yml) runs daily and opens a pull request; in repositories created from this template it is a no-op.
 
 ## Publishing to `horizon-mods`
 
-1. Run `cargo horizon-mod check target/horizon-mod/<id>.hmod`.
+1. Verify your package: `cargo horizon-mod check target/horizon-mod/<id>.hmod`.
 2. Attach `<id>-<version>.hmod` to a GitHub release of your repository.
-3. Open a pull request on [horizon-rust/horizon-mods](https://github.com/horizon-rust/horizon-mods) adding `mods/<id>.toml` — see its [Submit guide](https://github.com/horizon-rust/horizon-mods#submit).
+3. Open a pull request on [horizon-rust/horizon-mods](https://github.com/horizon-rust/horizon-mods) adding `mods/<id>.toml` — see the [Submit guide](https://github.com/horizon-rust/horizon-mods#submit).
 
 ## License
 
